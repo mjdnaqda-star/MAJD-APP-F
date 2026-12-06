@@ -1,0 +1,139 @@
+{
+  "entities": {
+    "Tenant": {
+      "title": "Tenant",
+      "description": "A water management organization isolated by tenantId and memberUids",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "managerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "defaultCurrency": { "type": "string", "enum": ["YER", "SAR", "USD"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED", "ARCHIVED"] },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "ownerName", "managerUid", "memberUids", "defaultCurrency", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Well": {
+      "title": "Well",
+      "description": "A water well strictly scoped inside a single tenant",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string" },
+        "managerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "operatingSystemType": { "type": "string" },
+        "calculationMethod": { "type": "string", "enum": ["TIME", "QUANTITY", "MIXED"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED", "ARCHIVED"] },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tenantId", "managerUid", "memberUids", "code", "name", "operatingSystemType", "calculationMethod", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Beneficiary": {
+      "title": "Beneficiary",
+      "description": "Water service beneficiary scoped inside a single tenant",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string" },
+        "managerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "code": { "type": "string" },
+        "fullName": { "type": "string" },
+        "phone": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tenantId", "managerUid", "memberUids", "code", "fullName", "phone", "status", "createdAt", "updatedAt"]
+    },
+    "Voucher": {
+      "title": "Voucher",
+      "description": "Immutable delivery voucher scoped inside a single tenant",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string" },
+        "managerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "voucherNumber": { "type": "string" },
+        "wellId": { "type": "string" },
+        "beneficiaryId": { "type": "string" },
+        "status": { "type": "string" },
+        "currency": { "type": "string", "enum": ["YER", "SAR", "USD"] },
+        "total": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "remainingAmount": { "type": "number" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tenantId", "managerUid", "memberUids", "voucherNumber", "wellId", "beneficiaryId", "status", "currency", "total", "paidAmount", "remainingAmount", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Financial payment linked to a voucher inside a single tenant",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string" },
+        "managerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "voucherId": { "type": "string" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["YER", "SAR", "USD"] },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tenantId", "managerUid", "memberUids", "voucherId", "amount", "currency", "createdBy", "createdAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Operational or fuel expense scoped inside a single tenant",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string" },
+        "managerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "expenseType": { "type": "string" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["YER", "SAR", "USD"] },
+        "description": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tenantId", "managerUid", "memberUids", "expenseType", "amount", "currency", "description", "createdBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/tenants/{tenantId}": {
+      "schema": { "$ref": "#/entities/Tenant" },
+      "description": "Isolated water management organizations"
+    },
+    "/tenants/{tenantId}/wells/{wellId}": {
+      "schema": { "$ref": "#/entities/Well" },
+      "description": "Tenant-isolated water wells"
+    },
+    "/tenants/{tenantId}/beneficiaries/{beneficiaryId}": {
+      "schema": { "$ref": "#/entities/Beneficiary" },
+      "description": "Tenant-isolated beneficiaries"
+    },
+    "/tenants/{tenantId}/vouchers/{voucherId}": {
+      "schema": { "$ref": "#/entities/Voucher" },
+      "description": "Tenant-isolated water delivery vouchers"
+    },
+    "/tenants/{tenantId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Tenant-isolated voucher payments"
+    },
+    "/tenants/{tenantId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Tenant-isolated expenses"
+    }
+  }
+}

@@ -1,0 +1,221 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidMemberList(members) {
+      return members is list &&
+             members.size() >= 1 &&
+             members.size() <= 50 &&
+             members[0] is string;
+    }
+
+    function isTenantOwner(tenantId) {
+      return exists(/databases/$(database)/documents/tenants/$(tenantId)) &&
+             get(/databases/$(database)/documents/tenants/$(tenantId)).data.managerUid == request.auth.uid;
+    }
+
+    function isValidTenant(data) {
+      return data.code is string && data.code.size() >= 1 && data.code.size() <= 40 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 120 &&
+             data.managerUid is string && data.managerUid.size() >= 1 && data.managerUid.size() <= 128 &&
+             isValidMemberList(data.memberUids) &&
+             data.defaultCurrency in ['YER', 'SAR', 'USD'] &&
+             data.status in ['ACTIVE', 'SUSPENDED', 'ARCHIVED'] &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWell(data, tenantId) {
+      return data.tenantId == tenantId &&
+             data.managerUid is string && data.managerUid.size() >= 1 && data.managerUid.size() <= 128 &&
+             isValidMemberList(data.memberUids) &&
+             data.code is string && data.code.size() >= 1 && data.code.size() <= 40 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.operatingSystemType is string && data.operatingSystemType.size() >= 1 && data.operatingSystemType.size() <= 40 &&
+             data.calculationMethod in ['TIME', 'QUANTITY', 'MIXED'] &&
+             data.status in ['ACTIVE', 'SUSPENDED', 'ARCHIVED'] &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBeneficiary(data, tenantId) {
+      return data.tenantId == tenantId &&
+             data.managerUid == request.auth.uid &&
+             isValidMemberList(data.memberUids) &&
+             data.code is string && data.code.size() >= 1 && data.code.size() <= 40 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+             data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 40 &&
+             data.status in ['ACTIVE', 'SUSPENDED', 'ARCHIVED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVoucher(data, tenantId) {
+      return data.tenantId == tenantId &&
+             data.managerUid == request.auth.uid &&
+             isValidMemberList(data.memberUids) &&
+             data.voucherNumber is string && data.voucherNumber.size() >= 1 && data.voucherNumber.size() <= 60 &&
+             data.wellId is string && isValidId(data.wellId) &&
+             data.beneficiaryId is string && isValidId(data.beneficiaryId) &&
+             data.status in ['DRAFT', 'UNPAID', 'PARTIAL', 'PAID', 'CANCELLED'] &&
+             data.currency in ['YER', 'SAR', 'USD'] &&
+             data.total is number && data.total >= 0 &&
+             data.paidAmount is number && data.paidAmount >= 0 &&
+             data.remainingAmount is number && data.remainingAmount >= 0 &&
+             data.createdBy == request.auth.uid &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPayment(data, tenantId) {
+      return data.tenantId == tenantId &&
+             data.managerUid == request.auth.uid &&
+             isValidMemberList(data.memberUids) &&
+             data.voucherId is string && isValidId(data.voucherId) &&
+             data.amount is number && data.amount > 0 &&
+             data.currency in ['YER', 'SAR', 'USD'] &&
+             data.createdBy == request.auth.uid &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidExpense(data, tenantId) {
+      return data.tenantId == tenantId &&
+             data.managerUid == request.auth.uid &&
+             isValidMemberList(data.memberUids) &&
+             data.expenseType is string && data.expenseType.size() >= 1 && data.expenseType.size() <= 60 &&
+             data.amount is number && data.amount > 0 &&
+             data.currency in ['YER', 'SAR', 'USD'] &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 300 &&
+             data.createdBy == request.auth.uid &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /tenants/{tenantId} {
+      allow get: if isSignedIn() && isValidId(tenantId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(tenantId) &&
+                       incoming().keys().hasAll(['code', 'name', 'ownerName', 'managerUid', 'memberUids', 'defaultCurrency', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['code', 'name', 'ownerName', 'managerUid', 'memberUids', 'defaultCurrency', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().managerUid == request.auth.uid &&
+                       incoming().createdBy == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       isValidTenant(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(tenantId) &&
+                       existing().managerUid == request.auth.uid &&
+                       isValidTenant(incoming()) &&
+                       incoming().code == existing().code &&
+                       incoming().managerUid == existing().managerUid &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'ownerName', 'defaultCurrency', 'status', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /wells/{wellId} {
+        allow get: if isSignedIn() && isValidId(tenantId) && isValidId(wellId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(tenantId) && isValidId(wellId) &&
+                         isTenantOwner(tenantId) &&
+                         incoming().keys().hasAll(['tenantId', 'managerUid', 'memberUids', 'code', 'name', 'operatingSystemType', 'calculationMethod', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['tenantId', 'managerUid', 'memberUids', 'code', 'name', 'operatingSystemType', 'calculationMethod', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
+                         incoming().managerUid == request.auth.uid &&
+                         incoming().createdBy == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         isValidWell(incoming(), tenantId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(tenantId) && isValidId(wellId) &&
+                         existing().managerUid == request.auth.uid &&
+                         isValidWell(incoming(), tenantId) &&
+                         incoming().tenantId == existing().tenantId &&
+                         incoming().managerUid == existing().managerUid &&
+                         incoming().code == existing().code &&
+                         incoming().createdBy == existing().createdBy &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'operatingSystemType', 'calculationMethod', 'status', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      match /beneficiaries/{beneficiaryId} {
+        allow get: if isSignedIn() && isValidId(tenantId) && isValidId(beneficiaryId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() && isValidId(tenantId) && isValidId(beneficiaryId) && isTenantOwner(tenantId) &&
+                         incoming().keys().hasAll(['tenantId', 'managerUid', 'memberUids', 'code', 'fullName', 'phone', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['tenantId', 'managerUid', 'memberUids', 'code', 'fullName', 'phone', 'status', 'createdAt', 'updatedAt']) &&
+                         request.auth.uid in incoming().memberUids &&
+                         isValidBeneficiary(incoming(), tenantId);
+        allow update: if isSignedIn() && isValidId(tenantId) && isValidId(beneficiaryId) && existing().managerUid == request.auth.uid &&
+                         isValidBeneficiary(incoming(), tenantId) &&
+                         incoming().tenantId == existing().tenantId && incoming().code == existing().code && incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'status', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /vouchers/{voucherId} {
+        allow get: if isSignedIn() && isValidId(tenantId) && isValidId(voucherId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() && isValidId(tenantId) && isValidId(voucherId) && isTenantOwner(tenantId) &&
+                         incoming().keys().hasAll(['tenantId', 'managerUid', 'memberUids', 'voucherNumber', 'wellId', 'beneficiaryId', 'status', 'currency', 'total', 'paidAmount', 'remainingAmount', 'createdBy', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['tenantId', 'managerUid', 'memberUids', 'voucherNumber', 'wellId', 'beneficiaryId', 'status', 'currency', 'total', 'paidAmount', 'remainingAmount', 'createdBy', 'createdAt', 'updatedAt']) &&
+                         request.auth.uid in incoming().memberUids &&
+                         isValidVoucher(incoming(), tenantId);
+        allow update: if isSignedIn() && isValidId(tenantId) && isValidId(voucherId) && existing().managerUid == request.auth.uid &&
+                         isValidVoucher(incoming(), tenantId) &&
+                         incoming().tenantId == existing().tenantId && incoming().voucherNumber == existing().voucherNumber && incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'total', 'paidAmount', 'remainingAmount', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /payments/{paymentId} {
+        allow get: if isSignedIn() && isValidId(tenantId) && isValidId(paymentId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() && isValidId(tenantId) && isValidId(paymentId) && isTenantOwner(tenantId) &&
+                         incoming().keys().hasAll(['tenantId', 'managerUid', 'memberUids', 'voucherId', 'amount', 'currency', 'createdBy', 'createdAt']) &&
+                         incoming().keys().hasOnly(['tenantId', 'managerUid', 'memberUids', 'voucherId', 'amount', 'currency', 'createdBy', 'createdAt']) &&
+                         request.auth.uid in incoming().memberUids &&
+                         isValidPayment(incoming(), tenantId);
+        allow update, delete: if false;
+      }
+
+      match /expenses/{expenseId} {
+        allow get: if isSignedIn() && isValidId(tenantId) && isValidId(expenseId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() && isValidId(tenantId) && isValidId(expenseId) && isTenantOwner(tenantId) &&
+                         incoming().keys().hasAll(['tenantId', 'managerUid', 'memberUids', 'expenseType', 'amount', 'currency', 'description', 'createdBy', 'createdAt']) &&
+                         incoming().keys().hasOnly(['tenantId', 'managerUid', 'memberUids', 'expenseType', 'amount', 'currency', 'description', 'createdBy', 'createdAt']) &&
+                         request.auth.uid in incoming().memberUids &&
+                         isValidExpense(incoming(), tenantId);
+        allow update, delete: if false;
+      }
+    }
+  }
+}

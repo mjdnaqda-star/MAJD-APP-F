@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">إدارة منظومة المياه</string>
+    <string name="menu_open_drawer">فتح القائمة الجانبية</string>
+    <string name="nav_dashboard">الرئيسية</string>
+    <string name="nav_wells">الآبار التابعة للمؤسسة</string>
+    <string name="nav_employees">الموظفون والصلاحيات</string>
+    <string name="nav_audit_sync">سجل التدقيق والمزامنة</string>
+    <string name="nav_isolation_lab">فحص العزل والمؤسسات</string>
+    <string name="nav_cloud_sync">المزامنة السحابية</string>
+    <string name="sign_in_with_google">تسجيل الدخول عبر Google للمزامنة</string>
+    <string name="sign_out">تسجيل الخروج من السحابة</string>
+</resources>
