@@ -16,4 +16,11 @@
 local.properties
 .env
 debug.keystore
+*.jks
 *-debug.log
+.build-outputs/
+**/build/
+node_modules/
+.firebase/
+firebase-debug.log
+firestore-debug.log
